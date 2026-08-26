@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="NosyAgent.Core/NosyAgent.Core.csproj" />
+  <Project Path="NosyAgent.Infrastructure/NosyAgent.Infrastructure.csproj" />
+  <Project Path="NosyAgent.Tests/NosyAgent.Tests.csproj" />
+  <Project Path="NosyAgent/NosyAgent.App.csproj" />
+</Solution>

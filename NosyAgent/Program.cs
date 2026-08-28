@@ -2,8 +2,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using NosyAgent.Core.Agent;
+using NosyAgent.Core.LLM;
 using NosyAgent.Core.Providers;
 using NosyAgent.Core.Tools;
+using NosyAgent.Infrastructure.LLM;
 using NosyAgent.Infrastructure.Providers;
 
 // Compose and run a single execution of MailAgent.
@@ -13,18 +15,32 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 
-// Register dependencies according to architecture rules
-builder.Services.AddSingleton<IMailProvider, MockMailProvider>();
+// Configuration
+var apiKey = builder.Configuration["OpenAI:ApiKey"]
+    ?? throw new InvalidOperationException(
+        "OpenAI API key is not configured.");
 
+// Infrastructrure
+builder.Services.AddSingleton<IMailProvider, MockMailProvider>(); 
+
+builder.Services.AddSingleton<ILanguageModel>(_ =>
+    new OpenAILanguageModel(
+        apiKey,
+        "gpt-5.2"));
+
+
+// Tools
 builder.Services.AddTransient<SearchEmailsTool>();
 
+// Agent
 builder.Services.AddTransient<MailAgent>();
 
 using var host = builder.Build();
 
 // Resolve the agent and run it once
 var agent = host.Services.GetRequiredService<MailAgent>();
-await agent.RunOnceAsync();
+await agent.RunOnceAsync(
+    "Find read emails older than 6 months.");
 
 // Exit cleanly
 await host.StopAsync();

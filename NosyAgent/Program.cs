@@ -2,10 +2,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using NosyAgent.Core.Agent;
+using NosyAgent.Core.Approval;
 using NosyAgent.Core.LLM;
-using NosyAgent.Core.Models;
 using NosyAgent.Core.Providers;
 using NosyAgent.Core.Tools;
+using NosyAgent.Infrastructure.Approval;
 using NosyAgent.Infrastructure.LLM;
 using NosyAgent.Infrastructure.Providers;
 
@@ -37,6 +38,12 @@ builder.Services.AddTransient<ITool, MoveToBinTool>();
 builder.Services.AddSingleton<ToolRegistry>();
 
 // Agent
+builder.Services.AddSingleton(
+    new MailAgentOptions
+    {
+        MaxIterations = 10
+    });
+builder.Services.AddTransient<IApprovalService, ConsoleApprovalService>();
 builder.Services.AddTransient<MailAgent>();
 
 using var host = builder.Build();

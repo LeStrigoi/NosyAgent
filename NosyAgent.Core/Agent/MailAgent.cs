@@ -1,3 +1,6 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.VisualBasic;
+using NosyAgent.Core.Approval;
 using NosyAgent.Core.LLM;
 using NosyAgent.Core.Models;
 using NosyAgent.Core.Providers;
@@ -13,11 +16,17 @@ namespace NosyAgent.Core.Agent
     {
         private readonly ILanguageModel _languageModel;
         private readonly ToolRegistry _toolRegistry;
+        private readonly IApprovalService _approvalService;
+        private readonly MailAgentOptions _options;
+        private readonly ILogger<MailAgent> _logger;
 
-        public MailAgent(ILanguageModel languageModel, ToolRegistry toolRegistry)
+        public MailAgent(ILanguageModel languageModel, ToolRegistry toolRegistry, IApprovalService approvalService, MailAgentOptions options, ILogger<MailAgent> logger)
         {
             _languageModel = languageModel;
             _toolRegistry = toolRegistry;
+            _approvalService = approvalService;
+            _options = options;
+            _logger = logger;
         }
 
         // Execute a single run of the agent. This method keeps behavior minimal:
@@ -43,8 +52,15 @@ namespace NosyAgent.Core.Agent
                 userRequest)
         };
 
-            while (true)
+            _logger.LogInformation(
+                "Starting agent run for request: {UserRequest}",
+                userRequest);
+
+            for (int i = 0; i < _options.MaxIterations; i++)
             {
+                _logger.LogInformation(
+                "Agent iteration {Iteration}",
+                i);
                 var response = await _languageModel.GetResponseAsync(
                     new LanguageModelRequest(
                         messages,
@@ -59,17 +75,29 @@ namespace NosyAgent.Core.Agent
 
                 if (response.Type == LanguageModelResponseType.ToolCall)
                 {
+                    _logger.LogInformation(
+                        "Agent requested tool {ToolName}",
+                        response.ToolName);
                     await ExecuteToolCallAsync(
                         response,
                         messages,
                         cancellationToken);
 
+                    _logger.LogInformation(
+                        "Tool {ToolName} completed",
+                        response.ToolName);
+
                     continue;
                 }
-
-                throw new InvalidOperationException(
-                    $"Unsupported language model response type: {response.Type}");
             }
+
+            _logger.LogWarning(
+                "Agent exceeded maximum number of iterations: {MaxIterations}",
+                _options.MaxIterations);
+
+            throw new InvalidOperationException(
+                $"Agent exceeded the maximum number of iterations " +
+                $"({_options.MaxIterations}).");
         }
 
         private async Task ExecuteToolCallAsync(
@@ -107,35 +135,59 @@ namespace NosyAgent.Core.Agent
             // If the tool requires approval, prompt the user for confirmation.
             if (tool.RequiresApproval)
             {
-                Console.WriteLine();
-                Console.WriteLine("The agent wants to perform an action:");
-                Console.WriteLine($"Tool: {response.ToolName}");
-                Console.WriteLine($"Arguments: {response.ToolArguments}");
-                Console.Write("Approve? (y/n): ");
-
-                var approval = Console.ReadLine();
-
-                // If the user does not approve, record the rejection and return.
-                if (!string.Equals(approval, "y", StringComparison.OrdinalIgnoreCase))
+                var approved = await _approvalService.RequestApprovalAsync(
+                    response.ToolName,
+                    response.ToolArguments,
+                    cancellationToken);
+                if (!approved)
                 {
-                    Console.WriteLine("Action rejected by user.");
+                    _logger.LogInformation("Action rejected by user.");
 
                     messages.Add(
-                        new ChatMessage(
-                            ChatMessageRole.Tool,
-                            "The user rejected this action.",
-                            response.ToolName,
-                            response.ToolCallId));
+                            new ChatMessage(
+                                ChatMessageRole.Tool,
+                                "The user rejected this action.",
+                                response.ToolName,
+                                response.ToolCallId));
 
                     return;
                 }
+
             }
 
+            string toolResult;
             // Execute the search_emails tool and get the results.
-            var toolResult = await tool.ExecuteAsync(
-                response.ToolArguments!,
-                cancellationToken);
+            try
+            {
+                toolResult = await tool.ExecuteAsync(
+                    response.ToolArguments,
+                    cancellationToken);
 
+                _logger.LogInformation(
+                    "Tool {ToolName} completed successfully.",
+                    response.ToolName);
+            }
+            catch (OperationCanceledException)
+            {
+                _logger.LogInformation(
+                    "Tool {ToolName} execution was cancelled.",
+                    response.ToolName);
+
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Tool {ToolName} failed.",
+                    response.ToolName);
+
+                toolResult = JsonSerializer.Serialize(new
+                {
+                    success = false,
+                    error = ex.Message
+                });
+            }
 
             // Record the tool result.
             messages.Add(

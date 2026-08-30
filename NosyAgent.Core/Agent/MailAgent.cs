@@ -12,12 +12,12 @@ namespace NosyAgent.Core.Agent
     public class MailAgent
     {
         private readonly ILanguageModel _languageModel;
-        private readonly SearchEmailsTool _searchEmailsTool;
+        private readonly ToolRegistry _toolRegistry;
 
-        public MailAgent(ILanguageModel languageModel, SearchEmailsTool searchEmailsTool)
+        public MailAgent(ILanguageModel languageModel, ToolRegistry toolRegistry)
         {
             _languageModel = languageModel;
-            _searchEmailsTool = searchEmailsTool;
+            _toolRegistry = toolRegistry;
         }
 
         // Execute a single run of the agent. This method keeps behavior minimal:
@@ -43,27 +43,32 @@ namespace NosyAgent.Core.Agent
                 userRequest)
         };
 
-            var response = await _languageModel.GetResponseAsync(
-                new LanguageModelRequest(
-                    messages,
-                    Tools:
-                    [
-                        _searchEmailsTool.Definition
-                    ]),
-                cancellationToken);
-
-            if (response.Type == LanguageModelResponseType.Text)
+            while (true)
             {
-                Console.WriteLine(response.Text);
-                return;
-            }
-
-            if (response.Type == LanguageModelResponseType.ToolCall)
-            {
-                await ExecuteToolCallAsync(
-                    response,
-                    messages,
+                var response = await _languageModel.GetResponseAsync(
+                    new LanguageModelRequest(
+                        messages,
+                        _toolRegistry.Definitions),
                     cancellationToken);
+
+                if (response.Type == LanguageModelResponseType.Text)
+                {
+                    Console.WriteLine(response.Text);
+                    return;
+                }
+
+                if (response.Type == LanguageModelResponseType.ToolCall)
+                {
+                    await ExecuteToolCallAsync(
+                        response,
+                        messages,
+                        cancellationToken);
+
+                    continue;
+                }
+
+                throw new InvalidOperationException(
+                    $"Unsupported language model response type: {response.Type}");
             }
         }
 
@@ -72,56 +77,46 @@ namespace NosyAgent.Core.Agent
             List<ChatMessage> messages,
             CancellationToken cancellationToken)
         {
-            if (response.ToolName != "search_emails")
+            if (response.ToolName is null)
             {
-                throw new InvalidOperationException($"Unknown tool requested: {response.ToolName}");
+                throw new InvalidOperationException(
+                    "Tool call response is missing a tool name.");
             }
 
-            // Add message indicating the assistant requested the execution of the search_emails tool.
+            if (response.ToolArguments is null)
+            {
+                throw new InvalidOperationException(
+                    "Tool call response is missing tool arguments.");
+            }
+
+            if (response.ToolCallId is null)
+            {
+                throw new InvalidOperationException(
+                    "Tool call response is missing a tool call ID.");
+            }
+
+            var tool = _toolRegistry.Get(response.ToolName);
+
+            // Record the assistant's tool call.
             messages.Add(new ChatMessage(
                 ChatMessageRole.Assistant,
                 response.ToolArguments!,
                 response.ToolName,
                 response.ToolCallId));
 
-            var criteria = JsonSerializer.Deserialize<EmailSearchCriteria>(
-                response.ToolArguments!,
-                new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true
-                });
-
-            if (criteria is null)
-            {
-                throw new InvalidOperationException(
-                    "Could not deserialize tool arguments.");
-            }
-
             // Execute the search_emails tool and get the results.
-            var emails = await _searchEmailsTool.ExecuteAsync(
-                criteria,
+            var toolResult = await tool.ExecuteAsync(
+                response.ToolArguments!,
                 cancellationToken);
 
-            // Add message indicating the assistant received the results of the search_emails tool.
+
+            // Record the tool result.
             messages.Add(
                 new ChatMessage(
                     ChatMessageRole.Tool,
-                    JsonSerializer.Serialize(emails),
+                    toolResult,
                     response.ToolName,
                     response.ToolCallId));
-
-
-            // Send the results back to the language model.
-            var finalResponse = await _languageModel.GetResponseAsync(
-                new LanguageModelRequest(
-                    messages,
-                    [_searchEmailsTool.Definition]),
-                cancellationToken);
-
-            if (finalResponse.Type == LanguageModelResponseType.Text)
-            {
-                Console.WriteLine(finalResponse.Text);
-            }
         }
     }
 }

@@ -18,7 +18,7 @@ namespace NosyAgent.Infrastructure.Providers
             new Email { Id = "4", Sender = "spam@example.com", Subject = "You won!", ReceivedAt = DateTime.UtcNow.AddDays(-365), IsRead = true, HasAttachments = false }
         };
 
-        public Task<IReadOnlyList<Email>> SearchAsync(EmailSearchCriteria criteria,
+        public async Task<IReadOnlyList<Email>> SearchAsync(EmailSearchCriteria criteria,
             CancellationToken cancellationToken = default)
         {
             IEnumerable<Email> q = _store;
@@ -41,7 +41,7 @@ namespace NosyAgent.Infrastructure.Providers
             if (criteria.HasAttachments.HasValue)
                 q = q.Where(e => e.HasAttachments == criteria.HasAttachments.Value);
 
-            return Task.FromResult<IReadOnlyList<Email>>(q.ToArray());
+            return q.ToArray();
         }
 
         public Task<Email?> GetAsync(string id)

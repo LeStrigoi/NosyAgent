@@ -30,7 +30,8 @@ builder.Services.AddSingleton<ILanguageModel>(_ =>
 
 
 // Tools
-builder.Services.AddTransient<SearchEmailsTool>();
+builder.Services.AddTransient<ITool, SearchEmailsTool>();
+builder.Services.AddSingleton<ToolRegistry>();
 
 // Agent
 builder.Services.AddTransient<MailAgent>();
@@ -40,7 +41,7 @@ using var host = builder.Build();
 // Resolve the agent and run it once
 var agent = host.Services.GetRequiredService<MailAgent>();
 await agent.RunOnceAsync(
-    "Find read emails older than 6 months.");
+    "Find read emails older than 6 months and tell me how many you found.");
 
 // Exit cleanly
 await host.StopAsync();

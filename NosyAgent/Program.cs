@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using NosyAgent.Core.Agent;
 using NosyAgent.Core.LLM;
+using NosyAgent.Core.Models;
 using NosyAgent.Core.Providers;
 using NosyAgent.Core.Tools;
 using NosyAgent.Infrastructure.LLM;
@@ -31,6 +32,7 @@ builder.Services.AddSingleton<ILanguageModel>(_ =>
 
 // Tools
 builder.Services.AddTransient<ITool, SearchEmailsTool>();
+builder.Services.AddTransient<ITool, GetEmailTool>();
 builder.Services.AddSingleton<ToolRegistry>();
 
 // Agent
@@ -41,7 +43,12 @@ using var host = builder.Build();
 // Resolve the agent and run it once
 var agent = host.Services.GetRequiredService<MailAgent>();
 await agent.RunOnceAsync(
-    "Find read emails older than 6 months and tell me how many you found.");
+    """
+    Find emails older than 6 months that look suspicious.
+    Inspect the suspicious emails and tell me why you think
+    they are suspicious.
+    """
+    );
 
 // Exit cleanly
 await host.StopAsync();

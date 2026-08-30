@@ -12,10 +12,36 @@ namespace NosyAgent.Infrastructure.Providers
     {
         private readonly List<Email> _store = new()
         {
-            new Email { Id = "1", Sender = "news@store.example", Subject = "Huge sale this week", ReceivedAt = DateTime.UtcNow.AddDays(-40), IsRead = true, HasAttachments = false },
-            new Email { Id = "2", Sender = "friend@example.com", Subject = "Lunch tomorrow?", ReceivedAt = DateTime.UtcNow.AddDays(-5), IsRead = true, HasAttachments = false },
-            new Email { Id = "3", Sender = "alerts@service.example", Subject = "Subscription expiring", ReceivedAt = DateTime.UtcNow.AddDays(-90), IsRead = false, HasAttachments = true },
-            new Email { Id = "4", Sender = "spam@example.com", Subject = "You won!", ReceivedAt = DateTime.UtcNow.AddDays(-365), IsRead = true, HasAttachments = false }
+            new Email { Id = "1", Sender = "news@store.example", Subject = "Huge sale this week", ReceivedAt = DateTime.UtcNow.AddDays(-40), IsRead = true, HasAttachments = false , Body = "Check our products!" },
+            new Email { Id = "2", Sender = "friend@example.com", Subject = "Lunch tomorrow?", ReceivedAt = DateTime.UtcNow.AddDays(-5), IsRead = true, HasAttachments = false , Body = "Sure, what time works for you?" },
+            new Email { Id = "3", Sender = "alerts@service.example", Subject = "Subscription expiring", ReceivedAt = DateTime.UtcNow.AddDays(-90), IsRead = false, HasAttachments = true , Body = "Your subscription is expiring soon." },
+            new Email { Id = "4", Sender = "spam@example.com", Subject = "You won!", ReceivedAt = DateTime.UtcNow.AddDays(-365), IsRead = true, HasAttachments = false, Body = "Congratulations! You have won a prize!" },
+            new Email{
+                Id = "5",
+                Sender = "security@paypa1-support.example",
+                Subject = "Your account will be suspended",
+                Body = """
+               We detected unusual activity on your account.
+               Your account will be suspended within 24 hours.
+               Verify your identity immediately using the link below.
+               """,
+            ReceivedAt = DateTime.UtcNow.AddDays(-240),
+            IsRead = true,
+            HasAttachments = false
+            },
+            new Email
+{
+    Id = "8",
+    Sender = "billing@service.example",
+    Subject = "Payment failed",
+    Body = """
+           Your recent payment could not be processed.
+           Please review your billing information.
+           """,
+    ReceivedAt = DateTime.UtcNow.AddDays(-300),
+    IsRead = true,
+    HasAttachments = false
+},
         };
 
         public async Task<IReadOnlyList<Email>> SearchAsync(EmailSearchCriteria criteria,

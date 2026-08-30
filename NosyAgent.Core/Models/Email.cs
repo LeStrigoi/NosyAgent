@@ -10,5 +10,6 @@ namespace NosyAgent.Core.Models
         public DateTime ReceivedAt { get; init; }
         public bool IsRead { get; init; }
         public bool HasAttachments { get; init; }
+        public string? Body { get; set; }
     }
 }

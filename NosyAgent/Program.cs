@@ -33,6 +33,7 @@ builder.Services.AddSingleton<ILanguageModel>(_ =>
 // Tools
 builder.Services.AddTransient<ITool, SearchEmailsTool>();
 builder.Services.AddTransient<ITool, GetEmailTool>();
+builder.Services.AddTransient<ITool, MoveToBinTool>();
 builder.Services.AddSingleton<ToolRegistry>();
 
 // Agent
@@ -44,9 +45,9 @@ using var host = builder.Build();
 var agent = host.Services.GetRequiredService<MailAgent>();
 await agent.RunOnceAsync(
     """
-    Find emails older than 6 months that look suspicious.
-    Inspect the suspicious emails and tell me why you think
-    they are suspicious.
+    Find suspicious emails older than 6 months.
+    Inspect them carefully.
+    If an email is clearly suspicious, move it to the bin.
     """
     );
 

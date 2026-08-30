@@ -9,6 +9,7 @@ namespace NosyAgent.Core.Tools
     public class GetEmailTool : ITool
     {
         private readonly IMailProvider _mailProvider;
+        public bool RequiresApproval => false;
 
         public GetEmailTool(IMailProvider mailProvider)
         {

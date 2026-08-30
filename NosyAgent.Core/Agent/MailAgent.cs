@@ -104,6 +104,33 @@ namespace NosyAgent.Core.Agent
                 response.ToolName,
                 response.ToolCallId));
 
+            // If the tool requires approval, prompt the user for confirmation.
+            if (tool.RequiresApproval)
+            {
+                Console.WriteLine();
+                Console.WriteLine("The agent wants to perform an action:");
+                Console.WriteLine($"Tool: {response.ToolName}");
+                Console.WriteLine($"Arguments: {response.ToolArguments}");
+                Console.Write("Approve? (y/n): ");
+
+                var approval = Console.ReadLine();
+
+                // If the user does not approve, record the rejection and return.
+                if (!string.Equals(approval, "y", StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine("Action rejected by user.");
+
+                    messages.Add(
+                        new ChatMessage(
+                            ChatMessageRole.Tool,
+                            "The user rejected this action.",
+                            response.ToolName,
+                            response.ToolCallId));
+
+                    return;
+                }
+            }
+
             // Execute the search_emails tool and get the results.
             var toolResult = await tool.ExecuteAsync(
                 response.ToolArguments!,

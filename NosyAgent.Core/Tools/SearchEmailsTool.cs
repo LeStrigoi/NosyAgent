@@ -7,6 +7,7 @@ namespace NosyAgent.Core.Tools
     public class SearchEmailsTool : ITool
     {
         private readonly IMailProvider _mailProvider;
+        public bool RequiresApproval => false;
         public ToolDefinition Definition =>
     new(
         Name: "search_emails",

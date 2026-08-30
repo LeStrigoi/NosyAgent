@@ -3,6 +3,7 @@
 public interface ITool
 {
     ToolDefinition Definition { get; }
+    bool RequiresApproval { get; }
 
     Task<string> ExecuteAsync(
         string arguments,
